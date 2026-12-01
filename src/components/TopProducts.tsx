@@ -1,7 +1,8 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { ProductTotal, fmtCurrency, fmtNumber } from '@/lib/data';
+import { fmtCurrency, fmtNumber } from '@/lib/data';
+import type { ProductTotal } from '@/lib/analytics';
 import { useI18n } from '@/lib/i18n';
 
 export function TopProducts({ items }: { items: ProductTotal[] }) {

@@ -227,10 +227,10 @@ export function ProjectBento() {
           </div>
 
           <Link
-            href="/orders/ORD-1042"
+            href="/insights"
             className="mt-6 inline-flex items-center justify-between rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs font-semibold text-zinc-800 transition-colors hover:border-orange-500/50 hover:text-orange-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200"
           >
-            <span>{cards.timeline.cta} (ORD-1042)</span>
+            <span>{cards.timeline.cta}</span>
             <ArrowUpRight size={14} className="rtl:rotate-[-90deg]" />
           </Link>
         </motion.div>

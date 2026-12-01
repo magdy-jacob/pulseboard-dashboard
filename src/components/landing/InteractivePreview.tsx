@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, CheckCircle2, Kanban, ReceiptText, TrendingUp } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import { ORDERS, computeKpis, filterOrders, fmtCurrency, fmtNumber } from '@/lib/data';
+import { ORDERS, fmtCurrency, fmtNumber, fmtPercent } from '@/lib/data';
+import { computeKpis, filterOrders } from '@/lib/analytics';
+import { DEFAULT_FILTERS } from '@/components/FilterContext';
 import { AnimatedNumber } from '@/components/AnimatedNumber';
 
 type TabKey = 'analytics' | 'workspace' | 'orders';
@@ -14,8 +16,8 @@ export function InteractivePreview() {
   const { t, locale } = useI18n();
   const [tab, setTab] = useState<TabKey>('analytics');
 
-  const sampleOrders = filterOrders(ORDERS, { range: '30d', category: 'All', status: 'All' });
-  const kpis = computeKpis(sampleOrders, [], '30d', locale);
+  const sampleOrders = filterOrders(ORDERS, DEFAULT_FILTERS);
+  const kpis = computeKpis(sampleOrders, [], DEFAULT_FILTERS, ORDERS, locale).slice(0, 4);
   const previewRows = sampleOrders.slice(0, 4);
 
   const tabs: { key: TabKey; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
@@ -121,7 +123,13 @@ export function InteractivePreview() {
                       <p className="font-display mt-2 text-2xl font-bold">
                         <AnimatedNumber
                           value={kpi.value}
-                          format={(n) => (kpi.format === 'currency' ? fmtCurrency(n, locale) : fmtNumber(n, locale))}
+                          format={(n) =>
+                            kpi.format === 'currency'
+                              ? fmtCurrency(n, locale)
+                              : kpi.format === 'percent'
+                                ? fmtPercent(n, locale, 1)
+                                : fmtNumber(n, locale)
+                          }
                         />
                       </p>
                       <div className="mt-3" dir="ltr">

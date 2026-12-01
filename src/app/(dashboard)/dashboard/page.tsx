@@ -5,21 +5,23 @@ import Link from 'next/link';
 import { motion } from 'motion/react';
 import { ArrowLeft, Sparkles } from 'lucide-react';
 import {
-  ORDERS,
+  computeKpis,
+  computeStorePerformanceScore,
   filterOrders,
   previousPeriodOrders,
-  computeKpis,
-  revenueOverTime,
   revenueByCategory,
   topProducts,
   weeklyRevenue,
-} from '@/lib/data';
+} from '@/lib/analytics';
 import { useI18n } from '@/lib/i18n';
+import { useWorkspace } from '@/components/WorkspaceContext';
 import { useFilters } from '@/components/FilterContext';
 import { Filters } from '@/components/Filters';
 import { KpiCard } from '@/components/KpiCard';
+import { StoreScoreCard } from '@/components/StoreScoreCard';
 import { RevenueChart } from '@/components/RevenueChart';
 import { CategoryChart } from '@/components/CategoryChart';
+import { ChannelPaymentCharts } from '@/components/ChannelPaymentCharts';
 import { FernlyWorkspace } from '@/components/FernlyWorkspace';
 import { Weekly3DCard } from '@/components/Weekly3DCard';
 import { TopProducts } from '@/components/TopProducts';
@@ -28,27 +30,25 @@ import { SkeletonGate, DashboardSkeleton } from '@/components/Skeletons';
 
 function DashboardContent() {
   const filters = useFilters();
+  const { orders } = useWorkspace();
   const { t, locale } = useI18n();
 
-  const current = useMemo(() => filterOrders(ORDERS, filters), [filters]);
-  const previous = useMemo(() => previousPeriodOrders(ORDERS, filters), [filters]);
+  const current = useMemo(() => filterOrders(orders, filters), [orders, filters]);
+  const previous = useMemo(() => previousPeriodOrders(orders, filters), [orders, filters]);
   const kpis = useMemo(
-    () => computeKpis(current, previous, filters.range, locale),
-    [current, previous, filters.range, locale],
+    () => computeKpis(current, previous, filters, orders, locale),
+    [current, previous, filters, orders, locale],
   );
-  const series = useMemo(
-    () => revenueOverTime(current, filters.range, locale),
-    [current, filters.range, locale],
+  const storeScore = useMemo(
+    () => computeStorePerformanceScore(kpis, locale),
+    [kpis, locale],
   );
   const byCategory = useMemo(() => revenueByCategory(current), [current]);
   const top = useMemo(() => topProducts(current), [current]);
-  const weekly = useMemo(() => weeklyRevenue(filterOrders(ORDERS, { ...filters, range: '7d' })), [filters]);
-
-  function resetFilters() {
-    filters.setRange('30d');
-    filters.setCategory('All');
-    filters.setStatus('All');
-  }
+  const weekly = useMemo(
+    () => weeklyRevenue(filterOrders(orders, { ...filters, range: '7d' })),
+    [orders, filters],
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -96,22 +96,28 @@ function DashboardContent() {
         </motion.div>
       </div>
 
-      {/* Peak Chart styled KPI Sparkline Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 6 Peak-styled KPI Sparkline Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {kpis.map((kpi, i) => (
           <KpiCard key={kpi.label} kpi={kpi} index={i} />
         ))}
       </div>
 
-      {/* Primary Charts */}
+      {/* Explainable Store Performance Score (0-100) */}
+      <StoreScoreCard score={storeScore} />
+
+      {/* Revenue/Orders Over Time (Daily/Weekly/Monthly) + Category Chart */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          <RevenueChart data={series} />
+          <RevenueChart orders={current} filters={filters} />
         </div>
         <CategoryChart data={byCategory} />
       </div>
 
-      {/* Fernly Project Dashboard Bento Workspace (Overview, Drag-and-Drop Kanban, Sliding Calendar, Live Controls) */}
+      {/* Payment Method & Sales Channel Revenue Breakdown */}
+      <ChannelPaymentCharts orders={current} />
+
+      {/* Fernly Project Dashboard Bento Workspace */}
       <FernlyWorkspace orders={current} />
 
       {/* 3D Weekly Scene + Top Products */}
@@ -128,9 +134,9 @@ function DashboardContent() {
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.65, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ delay: 0.55, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       >
-        <OrdersTable orders={current} onResetFilters={resetFilters} />
+        <OrdersTable orders={current} onResetFilters={filters.resetFilters} />
       </motion.div>
     </div>
   );

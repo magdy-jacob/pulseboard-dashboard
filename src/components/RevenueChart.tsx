@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AreaChart,
@@ -10,7 +11,9 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { TimePoint, fmtCurrency } from '@/lib/data';
+import { fmtCurrency, fmtNumber } from '@/lib/data';
+import { Granularity, revenueOverTime } from '@/lib/analytics';
+import type { Filters, Order } from '@/lib/types';
 import { useI18n } from '@/lib/i18n';
 import { Locale } from '@/lib/translations';
 
@@ -19,25 +22,38 @@ function ChartTooltip({
   payload,
   label,
   locale,
+  metric,
 }: {
   active?: boolean;
   payload?: { value?: number }[];
   label?: string;
   locale: Locale;
+  metric: 'revenue' | 'orders';
 }) {
   if (!active || !payload?.length) return null;
+  const val = payload[0].value ?? 0;
   return (
     <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
       <p className="text-xs text-zinc-500 dark:text-zinc-400">{label}</p>
-      <p className="font-display font-bold text-orange-500">{fmtCurrency(payload[0].value ?? 0, locale)}</p>
+      <p className="font-display font-bold text-orange-500">
+        {metric === 'revenue' ? fmtCurrency(val, locale) : fmtNumber(val, locale)}
+      </p>
     </div>
   );
 }
 
-export function RevenueChart({ data }: { data: TimePoint[] }) {
+export function RevenueChart({ orders, filters }: { orders: Order[]; filters: Filters }) {
   const { t, locale } = useI18n();
+  const [granularity, setGranularity] = useState<Granularity | 'auto'>('auto');
+  const [metric, setMetric] = useState<'revenue' | 'orders'>('revenue');
+
+  const data = useMemo(
+    () => revenueOverTime(orders, filters, locale, granularity === 'auto' ? undefined : granularity),
+    [orders, filters, locale, granularity],
+  );
+
   const peakPoint = data.reduce(
-    (best, curr) => (curr.revenue > best.revenue ? curr : best),
+    (best, curr) => (curr[metric] > best[metric] ? curr : best),
     data[0] ?? { label: '', revenue: 0, orders: 0 },
   );
 
@@ -52,17 +68,57 @@ export function RevenueChart({ data }: { data: TimePoint[] }) {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-orange-500/40 to-transparent"
       />
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-base font-bold">{t.dashboard.revenueOverTime}</h2>
-        <div className="flex items-center gap-2 text-xs">
-          {peakPoint.revenue > 0 && (
-            <span className="rounded-full bg-orange-500/10 px-2.5 py-0.5 font-semibold text-orange-500">
-              {t.dashboard.peakLabel}: {fmtCurrency(peakPoint.revenue, locale)}
-            </span>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-base font-bold">{t.dashboard.revenueOverTime}</h2>
+          {peakPoint[metric] > 0 && (
+            <p className="mt-0.5 text-xs text-orange-500 font-semibold">
+              {t.dashboard.peakLabel}:{' '}
+              {metric === 'revenue'
+                ? fmtCurrency(peakPoint.revenue, locale)
+                : fmtNumber(peakPoint.orders, locale)}{' '}
+              ({peakPoint.label})
+            </p>
           )}
-          <span className="text-zinc-400">{t.dashboard.demoData}</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
+            {(['revenue', 'orders'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMetric(m)}
+                className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                  metric === m
+                    ? 'bg-orange-500 text-white'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                }`}
+              >
+                {t.dashboard.metricToggle[m]}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950">
+            {(['daily', 'weekly', 'monthly'] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setGranularity(g)}
+                className={`rounded-md px-2 py-1 font-semibold transition-colors ${
+                  granularity === g
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                }`}
+              >
+                {t.dashboard.granularity[g]}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+
       <div className="h-64 w-full sm:h-72" dir="ltr">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
@@ -87,16 +143,21 @@ export function RevenueChart({ data }: { data: TimePoint[] }) {
               axisLine={false}
               tick={{ fontSize: 11 }}
               className="text-zinc-400"
-              tickFormatter={(v: number) => (v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`)}
+              tickFormatter={(v: number) =>
+                metric === 'revenue' ? (v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`) : String(v)
+              }
             />
-            <Tooltip content={<ChartTooltip locale={locale} />} cursor={{ stroke: '#f97316', strokeOpacity: 0.3 }} />
+            <Tooltip
+              content={<ChartTooltip locale={locale} metric={metric} />}
+              cursor={{ stroke: '#f97316', strokeOpacity: 0.3 }}
+            />
             <Area
               type="monotone"
-              dataKey="revenue"
+              dataKey={metric}
               stroke="#f97316"
               strokeWidth={2.5}
               fill="url(#revFill)"
-              animationDuration={900}
+              animationDuration={750}
               animationEasing="ease-out"
             />
           </AreaChart>

@@ -2,7 +2,8 @@
 
 import { motion } from 'motion/react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { CategoryPoint, fmtCurrency } from '@/lib/data';
+import { fmtCurrency } from '@/lib/data';
+import type { CategoryPoint } from '@/lib/analytics';
 import { useI18n } from '@/lib/i18n';
 import { Locale } from '@/lib/translations';
 

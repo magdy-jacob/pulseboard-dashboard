@@ -61,29 +61,25 @@ html[lang="ar"] .font-display {
   pointer-events: none;
   background: radial-gradient(
     420px circle at 85% 0%,
-    rgba(249, 115, 22, 0.1),
+    rgba(249, 115, 22, 0.09),
     transparent 60%
   );
 }
 html:not(.dark) .peak-surface::after {
   background: radial-gradient(
     420px circle at 85% 0%,
-    rgba(249, 115, 22, 0.08),
+    rgba(249, 115, 22, 0.06),
     transparent 60%
   );
 }
 
-/* Subtle grid backdrop, Aceternity / 21st.dev style */
+/* Subtle grid backdrop */
 .bg-grid {
   background-image:
     linear-gradient(to right, rgba(249, 115, 22, 0.06) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(249, 115, 22, 0.06) 1px, transparent 1px);
   background-size: 42px 42px;
-  mask-image: radial-gradient(
-    ellipse 80% 60% at 50% 0%,
-    black 55%,
-    transparent 100%
-  );
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 55%, transparent 100%);
 }
 
 .bg-grid-dense {
@@ -133,5 +129,16 @@ html[dir="rtl"] .animate-marquee {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #18181b !important;
+  }
+  .peak-surface::after,
+  .spotlight-card::before {
+    display: none !important;
   }
 }

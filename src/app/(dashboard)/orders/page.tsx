@@ -2,22 +2,18 @@
 
 import { useMemo } from 'react';
 import { motion } from 'motion/react';
-import { ORDERS, filterOrders } from '@/lib/data';
+import { filterOrders } from '@/lib/analytics';
 import { useI18n } from '@/lib/i18n';
+import { useWorkspace } from '@/components/WorkspaceContext';
 import { useFilters } from '@/components/FilterContext';
 import { Filters } from '@/components/Filters';
 import { OrdersTable } from '@/components/OrdersTable';
 
 export default function OrdersPage() {
   const filters = useFilters();
+  const { orders } = useWorkspace();
   const { t } = useI18n();
-  const current = useMemo(() => filterOrders(ORDERS, filters), [filters]);
-
-  function resetFilters() {
-    filters.setRange('30d');
-    filters.setCategory('All');
-    filters.setStatus('All');
-  }
+  const current = useMemo(() => filterOrders(orders, filters), [orders, filters]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -35,7 +31,7 @@ export default function OrdersPage() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.12, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       >
-        <OrdersTable orders={current} onResetFilters={resetFilters} />
+        <OrdersTable orders={current} onResetFilters={filters.resetFilters} />
       </motion.div>
     </div>
   );

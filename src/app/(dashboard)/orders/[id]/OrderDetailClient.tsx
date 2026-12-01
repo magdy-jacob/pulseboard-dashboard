@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { motion } from 'motion/react';
-import { ArrowLeft, Mail, MapPin, Package, CreditCard, CalendarDays } from 'lucide-react';
-import { ORDERS, fmtCountry, fmtCurrency, fmtDate, fmtNumber, OrderStatus } from '@/lib/data';
+import { ArrowLeft, CalendarDays, CreditCard, Mail, MapPin, Package, Share2 } from 'lucide-react';
+import { fmtCountry, fmtCurrency, fmtDate, fmtNumber } from '@/lib/data';
+import type { OrderStatus } from '@/lib/types';
 import { useI18n } from '@/lib/i18n';
+import { useWorkspace } from '@/components/WorkspaceContext';
 import { StatusBadge } from '@/components/OrdersTable';
 
 const TIMELINE: Record<OrderStatus, number> = {
@@ -17,7 +19,8 @@ const TIMELINE: Record<OrderStatus, number> = {
 
 export default function OrderDetailClient({ id }: { id: string }) {
   const { t, locale } = useI18n();
-  const order = ORDERS.find((o) => o.id === id);
+  const { orders } = useWorkspace();
+  const order = orders.find((o) => o.id === id);
   if (!order) notFound();
 
   const reached = order.status === 'Cancelled' ? 1 : TIMELINE[order.status] + 1;
@@ -90,24 +93,46 @@ export default function OrderDetailClient({ id }: { id: string }) {
       >
         <div className="peak-surface rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
           <h2 className="font-display mb-3 text-base font-bold">{t.orderDetail.customerTitle}</h2>
-          <p className="font-semibold">{order.customer}</p>
+          <Link
+            href={`/customers?select=${encodeURIComponent(order.customerId)}`}
+            className="font-semibold text-zinc-900 hover:text-orange-500 dark:text-zinc-100"
+          >
+            {order.customer}
+          </Link>
           <p className="mt-2 flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
             <Mail size={14} className="shrink-0" /> {order.email}
           </p>
           <p className="mt-1.5 flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
             <MapPin size={14} className="shrink-0" /> {fmtCountry(order.country, locale)}
           </p>
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 dark:bg-zinc-800">
+              <CreditCard size={12} className="text-orange-500" /> {t.payments[order.paymentMethod]}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 dark:bg-zinc-800">
+              <Share2 size={12} className="text-orange-500" /> {t.channels[order.salesChannel]}
+            </span>
+          </div>
         </div>
 
         <div className="peak-surface rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
           <h2 className="font-display mb-3 text-base font-bold">{t.orderDetail.itemsTitle}</h2>
-          <p className="flex items-center gap-2 text-sm">
-            <Package size={14} className="shrink-0 text-orange-500" />
-            <span className="font-medium">{order.product}</span>
-          </p>
-          <p className="ms-6 mt-1 text-xs text-zinc-400">
-            {t.categories[order.category]} · {t.orderDetail.qty} {fmtNumber(order.quantity, locale)}
-          </p>
+          <ul className="space-y-2.5">
+            {order.items.map((item, idx) => (
+              <li key={`${item.sku}-${idx}`} className="flex items-start justify-between gap-2 text-sm">
+                <div>
+                  <p className="flex items-center gap-1.5 font-medium">
+                    <Package size={13} className="shrink-0 text-orange-500" />
+                    <span>{item.product}</span>
+                  </p>
+                  <p className="ms-5 text-xs text-zinc-400">
+                    {item.sku} · {t.categories[item.category]} · {t.orderDetail.qty} {fmtNumber(item.quantity, locale)}
+                  </p>
+                </div>
+                <span className="font-display font-semibold">{fmtCurrency(item.lineTotal, locale)}</span>
+              </li>
+            ))}
+          </ul>
           <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 dark:border-zinc-800">
             <span className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
               <CreditCard size={14} /> {t.orderDetail.total}
