@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'motion/react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import { Order, OrderStatus, fmtCurrency, fmtDate } from '@/lib/data';
+import { Order, OrderStatus, fmtCurrency, fmtDate, fmtNumber } from '@/lib/data';
+import { useI18n } from '@/lib/i18n';
 import { EmptyState } from './EmptyState';
 
 type SortKey = 'date' | 'amount' | 'customer';
@@ -19,14 +20,44 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
 const PAGE_SIZE = 8;
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
+  const { t } = useI18n();
   return (
     <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_STYLE[status]}`}>
-      {status}
+      {t.statuses[status]}
     </span>
   );
 }
 
+function SortHeader({
+  label,
+  sortKey,
+  activeKey,
+  sortDir,
+  onToggle,
+}: {
+  label: string;
+  sortKey: SortKey;
+  activeKey: SortKey;
+  sortDir: 'asc' | 'desc';
+  onToggle: (k: SortKey) => void;
+}) {
+  const active = activeKey === sortKey;
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(sortKey)}
+      className={`inline-flex items-center gap-1 font-semibold transition-colors ${
+        active ? 'text-orange-500' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+      }`}
+    >
+      {label}
+      {active && (sortDir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+    </button>
+  );
+}
+
 export function OrdersTable({ orders, onResetFilters }: { orders: Order[]; onResetFilters?: () => void }) {
+  const { t, locale } = useI18n();
   const [query, setQuery] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -65,36 +96,24 @@ export function OrdersTable({ orders, onResetFilters }: { orders: Order[]; onRes
     }
   }
 
-  function SortHeader({ label, k }: { label: string; k: SortKey }) {
-    const active = sortKey === k;
-    return (
-      <button
-        type="button"
-        onClick={() => toggleSort(k)}
-        className={`inline-flex items-center gap-1 font-semibold transition-colors ${
-          active ? 'text-orange-500' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-        }`}
-      >
-        {label}
-        {active && (sortDir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
-      </button>
-    );
-  }
+  const pageSummary = t.orders.pageOf
+    .replace('{current}', fmtNumber(safePage + 1, locale))
+    .replace('{total}', fmtNumber(pageCount, locale));
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="peak-surface relative rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 p-4 dark:border-zinc-800">
-        <h2 className="font-display text-base font-bold">Orders</h2>
+        <h2 className="font-display text-base font-bold">{t.orders.tableTitle}</h2>
         <div className="relative">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+          <Search size={15} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-zinc-400" />
           <input
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setPage(0);
             }}
-            placeholder="Search customer, product, ID"
-            className="h-9 w-64 max-w-full rounded-lg border border-zinc-200 bg-transparent pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-zinc-400 focus:border-orange-500 dark:border-zinc-800"
+            placeholder={t.orders.searchPlaceholder}
+            className="h-9 w-64 max-w-full rounded-xl border border-zinc-200 bg-transparent pe-3 ps-9 text-sm outline-none transition-colors placeholder:text-zinc-400 focus:border-orange-500 dark:border-zinc-800"
           />
         </div>
       </div>
@@ -104,14 +123,42 @@ export function OrdersTable({ orders, onResetFilters }: { orders: Order[]; onRes
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[720px] text-start text-sm">
               <thead>
                 <tr className="border-b border-zinc-200 text-xs uppercase tracking-wide dark:border-zinc-800">
-                  <th className="px-4 py-3"><SortHeader label="Order" k="customer" /></th>
-                  <th className="px-4 py-3 text-zinc-500 dark:text-zinc-400">Product</th>
-                  <th className="px-4 py-3 text-zinc-500 dark:text-zinc-400">Status</th>
-                  <th className="px-4 py-3"><SortHeader label="Date" k="date" /></th>
-                  <th className="px-4 py-3 text-right"><SortHeader label="Total" k="amount" /></th>
+                  <th className="px-4 py-3 text-start">
+                    <SortHeader
+                      label={t.orders.columns.order}
+                      sortKey="customer"
+                      activeKey={sortKey}
+                      sortDir={sortDir}
+                      onToggle={toggleSort}
+                    />
+                  </th>
+                  <th className="px-4 py-3 text-start text-zinc-500 dark:text-zinc-400">
+                    {t.orders.columns.product}
+                  </th>
+                  <th className="px-4 py-3 text-start text-zinc-500 dark:text-zinc-400">
+                    {t.orders.columns.status}
+                  </th>
+                  <th className="px-4 py-3 text-start">
+                    <SortHeader
+                      label={t.orders.columns.date}
+                      sortKey="date"
+                      activeKey={sortKey}
+                      sortDir={sortDir}
+                      onToggle={toggleSort}
+                    />
+                  </th>
+                  <th className="px-4 py-3 text-end">
+                    <SortHeader
+                      label={t.orders.columns.total}
+                      sortKey="amount"
+                      activeKey={sortKey}
+                      sortDir={sortDir}
+                      onToggle={toggleSort}
+                    />
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -120,7 +167,7 @@ export function OrdersTable({ orders, onResetFilters }: { orders: Order[]; onRes
                     key={o.id}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.04, duration: 0.3 }}
+                    transition={{ delay: i * 0.03, duration: 0.25 }}
                     className="group border-b border-zinc-100 transition-colors last:border-0 hover:bg-orange-500/[0.04] dark:border-zinc-800/60"
                   >
                     <td className="px-4 py-3">
@@ -133,11 +180,13 @@ export function OrdersTable({ orders, onResetFilters }: { orders: Order[]; onRes
                     </td>
                     <td className="px-4 py-3">
                       <span className="text-zinc-700 dark:text-zinc-300">{o.product}</span>
-                      <span className="block text-xs text-zinc-400">{o.category}</span>
+                      <span className="block text-xs text-zinc-400">{t.categories[o.category]}</span>
                     </td>
-                    <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
-                    <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{fmtDate(o.date)}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{fmtCurrency(o.amount)}</td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={o.status} />
+                    </td>
+                    <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{fmtDate(o.date, locale)}</td>
+                    <td className="px-4 py-3 text-end font-semibold">{fmtCurrency(o.amount, locale)}</td>
                   </motion.tr>
                 ))}
               </tbody>
@@ -146,26 +195,26 @@ export function OrdersTable({ orders, onResetFilters }: { orders: Order[]; onRes
 
           <div className="flex items-center justify-between border-t border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
             <span className="text-xs text-zinc-400">
-              {filtered.length} orders, page {safePage + 1} of {pageCount}
+              {fmtNumber(filtered.length, locale)} {t.orders.ordersCount}, {pageSummary}
             </span>
             <div className="flex gap-1">
               <button
                 type="button"
-                aria-label="Previous page"
+                aria-label={t.orders.prevPage}
                 disabled={safePage === 0}
                 onClick={() => setPage(safePage - 1)}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 text-zinc-500 transition-colors hover:border-orange-500/60 hover:text-orange-500 disabled:opacity-30 dark:border-zinc-800"
               >
-                <ChevronLeft size={15} />
+                <ChevronLeft size={15} className="rtl:rotate-180" />
               </button>
               <button
                 type="button"
-                aria-label="Next page"
+                aria-label={t.orders.nextPage}
                 disabled={safePage >= pageCount - 1}
                 onClick={() => setPage(safePage + 1)}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 text-zinc-500 transition-colors hover:border-orange-500/60 hover:text-orange-500 disabled:opacity-30 dark:border-zinc-800"
               >
-                <ChevronRight size={15} />
+                <ChevronRight size={15} className="rtl:rotate-180" />
               </button>
             </div>
           </div>

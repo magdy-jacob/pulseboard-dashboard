@@ -1,3 +1,5 @@
+import { COUNTRY_AR, Locale } from './translations';
+
 export type Category = 'Electronics' | 'Apparel' | 'Home & Living' | 'Beauty' | 'Sports';
 export type OrderStatus = 'Delivered' | 'Shipped' | 'Processing' | 'Cancelled';
 
@@ -127,14 +129,58 @@ export function previousPeriodOrders(orders: Order[], f: Filters): Order[] {
   );
 }
 
-export interface Kpi {
+export type KpiKey = 'Total revenue' | 'Orders' | 'Avg. order value' | 'Customers';
+
+export interface SparkPoint {
   label: string;
+  value: number;
+}
+
+export interface Kpi {
+  label: KpiKey;
   value: number;
   format: 'currency' | 'number';
   change: number | null; // % vs previous period
+  sparkline: SparkPoint[];
 }
 
-export function computeKpis(current: Order[], previous: Order[]): Kpi[] {
+function buildKpiSparklines(current: Order[], range: RangeKey, locale: Locale): Record<KpiKey, SparkPoint[]> {
+  const days = RANGES.find((r) => r.key === range)!.days;
+  const sliceCount = 10;
+  const spanMs = days * DAY;
+  const bucketMs = spanMs / sliceCount;
+  const startMs = REFERENCE_NOW.getTime() - spanMs;
+  const dateLocale = locale === 'ar' ? 'ar-EG' : 'en-US';
+
+  const buckets = Array.from({ length: sliceCount }, (_, i) => {
+    const mid = new Date(startMs + (i + 0.5) * bucketMs);
+    return {
+      label: mid.toLocaleDateString(dateLocale, { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+      revenue: 0,
+      orders: 0,
+      customers: new Set<string>(),
+    };
+  });
+
+  for (const o of current) {
+    const idx = Math.min(sliceCount - 1, Math.max(0, Math.floor((o.date.getTime() - startMs) / bucketMs)));
+    buckets[idx].revenue += o.amount;
+    buckets[idx].orders += 1;
+    buckets[idx].customers.add(o.email);
+  }
+
+  return {
+    'Total revenue': buckets.map((b) => ({ label: b.label, value: Math.round(b.revenue) })),
+    Orders: buckets.map((b) => ({ label: b.label, value: b.orders })),
+    'Avg. order value': buckets.map((b) => ({
+      label: b.label,
+      value: b.orders ? Math.round(b.revenue / b.orders) : 0,
+    })),
+    Customers: buckets.map((b) => ({ label: b.label, value: b.customers.size })),
+  };
+}
+
+export function computeKpis(current: Order[], previous: Order[], range: RangeKey = '30d', locale: Locale = 'en'): Kpi[] {
   const revenue = current.reduce((s, o) => s + o.amount, 0);
   const prevRevenue = previous.reduce((s, o) => s + o.amount, 0);
   const count = current.length;
@@ -144,11 +190,13 @@ export function computeKpis(current: Order[], previous: Order[]): Kpi[] {
   const customers = new Set(current.map((o) => o.email)).size;
   const prevCustomers = new Set(previous.map((o) => o.email)).size;
   const pct = (a: number, b: number) => (b > 0 ? ((a - b) / b) * 100 : null);
+  const sparks = buildKpiSparklines(current, range, locale);
+
   return [
-    { label: 'Total revenue', value: revenue, format: 'currency', change: pct(revenue, prevRevenue) },
-    { label: 'Orders', value: count, format: 'number', change: pct(count, prevCount) },
-    { label: 'Avg. order value', value: aov, format: 'currency', change: pct(aov, prevAov) },
-    { label: 'Customers', value: customers, format: 'number', change: pct(customers, prevCustomers) },
+    { label: 'Total revenue', value: revenue, format: 'currency', change: pct(revenue, prevRevenue), sparkline: sparks['Total revenue'] },
+    { label: 'Orders', value: count, format: 'number', change: pct(count, prevCount), sparkline: sparks.Orders },
+    { label: 'Avg. order value', value: aov, format: 'currency', change: pct(aov, prevAov), sparkline: sparks['Avg. order value'] },
+    { label: 'Customers', value: customers, format: 'number', change: pct(customers, prevCustomers), sparkline: sparks.Customers },
   ];
 }
 
@@ -158,16 +206,17 @@ export interface TimePoint {
   orders: number;
 }
 
-export function revenueOverTime(orders: Order[], range: RangeKey): TimePoint[] {
+export function revenueOverTime(orders: Order[], range: RangeKey, locale: Locale = 'en'): TimePoint[] {
   const days = RANGES.find((r) => r.key === range)!.days;
   const byMonth = days > 90;
+  const dateLocale = locale === 'ar' ? 'ar-EG' : 'en-US';
   const buckets = new Map<string, TimePoint & { sort: number }>();
   if (byMonth) {
     for (let i = 11; i >= 0; i--) {
       const d = new Date(Date.UTC(REFERENCE_NOW.getUTCFullYear(), REFERENCE_NOW.getUTCMonth() - i, 1));
       const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
       buckets.set(key, {
-        label: d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }),
+        label: d.toLocaleDateString(dateLocale, { month: 'short', timeZone: 'UTC' }),
         revenue: 0,
         orders: 0,
         sort: d.getTime(),
@@ -178,7 +227,7 @@ export function revenueOverTime(orders: Order[], range: RangeKey): TimePoint[] {
       const d = new Date(REFERENCE_NOW.getTime() - i * DAY);
       const key = d.toISOString().slice(0, 10);
       buckets.set(key, {
-        label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        label: d.toLocaleDateString(dateLocale, { month: 'short', day: 'numeric', timeZone: 'UTC' }),
         revenue: 0,
         orders: 0,
         sort: d.getTime(),
@@ -209,6 +258,23 @@ export function revenueByCategory(orders: Order[]): CategoryPoint[] {
   const map = new Map<Category, number>(CATEGORIES.map((c) => [c, 0]));
   for (const o of orders) map.set(o.category, (map.get(o.category) ?? 0) + o.amount);
   return CATEGORIES.map((c) => ({ category: c, revenue: Math.round(map.get(c) ?? 0) }));
+}
+
+export interface CountryTotal {
+  country: string;
+  revenue: number;
+  orders: number;
+}
+
+export function revenueByCountry(orders: Order[], n = 4): CountryTotal[] {
+  const map = new Map<string, CountryTotal>();
+  for (const o of orders) {
+    const curr = map.get(o.country) ?? { country: o.country, revenue: 0, orders: 0 };
+    curr.revenue += o.amount;
+    curr.orders += 1;
+    map.set(o.country, curr);
+  }
+  return [...map.values()].sort((a, b) => b.revenue - a.revenue).slice(0, n);
 }
 
 export interface ProductTotal {
@@ -242,14 +308,26 @@ export function weeklyRevenue(orders: Order[]): number[] {
   return out.map((v) => Math.round(v));
 }
 
-export function fmtCurrency(n: number): string {
-  return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+export function fmtCurrency(n: number, locale: Locale = 'en'): string {
+  const formatted = Math.round(n).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US', {
+    maximumFractionDigits: 0,
+  });
+  return locale === 'ar' ? `${formatted} $` : `$${formatted}`;
 }
 
-export function fmtNumber(n: number): string {
-  return n.toLocaleString('en-US');
+export function fmtNumber(n: number, locale: Locale = 'en'): string {
+  return Math.round(n).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-US');
 }
 
-export function fmtDate(d: Date): string {
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+export function fmtDate(d: Date, locale: Locale = 'en'): string {
+  return d.toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+export function fmtCountry(country: string, locale: Locale = 'en'): string {
+  return locale === 'ar' ? COUNTRY_AR[country] ?? country : country;
 }

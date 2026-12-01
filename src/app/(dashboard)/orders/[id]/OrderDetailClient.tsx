@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { motion } from 'motion/react';
 import { ArrowLeft, Mail, MapPin, Package, CreditCard, CalendarDays } from 'lucide-react';
-import { ORDERS, fmtCurrency, fmtDate, OrderStatus } from '@/lib/data';
+import { ORDERS, fmtCountry, fmtCurrency, fmtDate, fmtNumber, OrderStatus } from '@/lib/data';
+import { useI18n } from '@/lib/i18n';
 import { StatusBadge } from '@/components/OrdersTable';
 
 const TIMELINE: Record<OrderStatus, number> = {
@@ -14,13 +15,13 @@ const TIMELINE: Record<OrderStatus, number> = {
   Cancelled: 1,
 };
 
-const STEPS = ['Order placed', 'Processing', 'Shipped', 'Delivered'];
-
 export default function OrderDetailClient({ id }: { id: string }) {
+  const { t, locale } = useI18n();
   const order = ORDERS.find((o) => o.id === id);
   if (!order) notFound();
 
   const reached = order.status === 'Cancelled' ? 1 : TIMELINE[order.status] + 1;
+  const steps = t.orderDetail.steps;
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
@@ -29,36 +30,38 @@ export default function OrderDetailClient({ id }: { id: string }) {
           href="/orders"
           className="inline-flex items-center gap-1.5 text-sm text-zinc-500 transition-colors hover:text-orange-500 dark:text-zinc-400"
         >
-          <ArrowLeft size={15} /> Back to orders
+          <ArrowLeft size={15} className="rtl:rotate-180" /> {t.orderDetail.back}
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <h1 className="font-display text-3xl font-bold tracking-tight">{order.id}</h1>
           <StatusBadge status={order.status} />
         </div>
-        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Placed on {fmtDate(order.date)}</p>
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+          {t.orderDetail.placedOn} {fmtDate(order.date, locale)}
+        </p>
       </motion.div>
 
       <motion.section
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1, duration: 0.45 }}
-        className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900"
+        className="peak-surface rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
       >
-        <h2 className="font-display mb-4 text-base font-bold">Status</h2>
+        <h2 className="font-display mb-4 text-base font-bold">{t.orderDetail.statusTitle}</h2>
         {order.status === 'Cancelled' ? (
-          <p className="text-sm text-red-500">This order was cancelled before shipping.</p>
+          <p className="text-sm text-red-500">{t.orderDetail.cancelledMsg}</p>
         ) : (
           <ol className="flex flex-col gap-0">
-            {STEPS.map((step, i) => {
+            {steps.map((step, i) => {
               const done = i < reached;
-              const last = i === STEPS.length - 1;
+              const last = i === steps.length - 1;
               return (
                 <li key={step} className="flex gap-3">
                   <div className="flex flex-col items-center">
                     <motion.span
                       initial={{ scale: 0.5, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
-                      transition={{ delay: 0.2 + i * 0.12 }}
+                      transition={{ delay: 0.2 + i * 0.1 }}
                       className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${
                         done
                           ? 'border-orange-500 bg-orange-500'
@@ -85,33 +88,36 @@ export default function OrderDetailClient({ id }: { id: string }) {
         transition={{ delay: 0.2, duration: 0.45 }}
         className="grid grid-cols-1 gap-4 sm:grid-cols-2"
       >
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-          <h2 className="font-display mb-3 text-base font-bold">Customer</h2>
+        <div className="peak-surface rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+          <h2 className="font-display mb-3 text-base font-bold">{t.orderDetail.customerTitle}</h2>
           <p className="font-semibold">{order.customer}</p>
           <p className="mt-2 flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
-            <Mail size={14} /> {order.email}
+            <Mail size={14} className="shrink-0" /> {order.email}
           </p>
           <p className="mt-1.5 flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
-            <MapPin size={14} /> {order.country}
+            <MapPin size={14} className="shrink-0" /> {fmtCountry(order.country, locale)}
           </p>
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-          <h2 className="font-display mb-3 text-base font-bold">Items</h2>
+
+        <div className="peak-surface rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+          <h2 className="font-display mb-3 text-base font-bold">{t.orderDetail.itemsTitle}</h2>
           <p className="flex items-center gap-2 text-sm">
-            <Package size={14} className="text-orange-500" />
+            <Package size={14} className="shrink-0 text-orange-500" />
             <span className="font-medium">{order.product}</span>
           </p>
-          <p className="ml-6 mt-1 text-xs text-zinc-400">
-            {order.category} · Qty {order.quantity}
+          <p className="ms-6 mt-1 text-xs text-zinc-400">
+            {t.categories[order.category]} · {t.orderDetail.qty} {fmtNumber(order.quantity, locale)}
           </p>
           <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 dark:border-zinc-800">
             <span className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
-              <CreditCard size={14} /> Total
+              <CreditCard size={14} /> {t.orderDetail.total}
             </span>
-            <span className="font-display text-xl font-bold text-orange-500">{fmtCurrency(order.amount)}</span>
+            <span className="font-display text-xl font-bold text-orange-500">
+              {fmtCurrency(order.amount, locale)}
+            </span>
           </div>
           <p className="mt-1 flex items-center justify-end gap-1.5 text-xs text-zinc-400">
-            <CalendarDays size={12} /> Demo data
+            <CalendarDays size={12} /> {t.orderDetail.demoTag}
           </p>
         </div>
       </motion.section>
