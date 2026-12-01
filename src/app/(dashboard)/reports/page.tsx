@@ -42,7 +42,7 @@ type ReportType = 'sales' | 'revenue' | 'orders' | 'customers' | 'products' | 'i
 export default function ReportsPage() {
   const { t, locale } = useI18n();
   const filters = useFilters();
-  const { orders, importedCount, rfmThresholds, importCsvOrders, clearImportedOrders } = useWorkspace();
+  const { orders, customers, productsCatalog, importedCount, rfmThresholds, importCsvOrders, clearImportedOrders } = useWorkspace();
   const { toast } = useToast();
 
   const [mainTab, setMainTab] = useState<'builder' | 'import'>('builder');
@@ -70,13 +70,13 @@ export default function ReportsPage() {
     () => computeKpis(currentOrders, prevOrders, filters, orders, locale),
     [currentOrders, prevOrders, filters, orders, locale],
   );
-  const customers = useMemo(
-    () => computeCustomerProfiles(orders, rfmThresholds),
-    [orders, rfmThresholds],
+  const customersList = useMemo(
+    () => computeCustomerProfiles(orders, rfmThresholds, customers),
+    [orders, rfmThresholds, customers],
   );
   const products = useMemo(
-    () => computeProductPerformance(currentOrders, prevOrders, bounds.days),
-    [currentOrders, prevOrders, bounds.days],
+    () => computeProductPerformance(currentOrders, prevOrders, bounds.days, productsCatalog),
+    [currentOrders, prevOrders, bounds.days, productsCatalog],
   );
   const channels = useMemo(() => revenueBySalesChannel(currentOrders), [currentOrders]);
 
@@ -106,7 +106,7 @@ export default function ReportsPage() {
     if (reportType === 'customers') {
       return {
         headers: ['Customer ID', 'Name', 'Email', 'Orders', 'Total Spent', 'Segment', 'Status'],
-        rows: customers.slice(0, 50).map((c) => [
+        rows: customersList.slice(0, 50).map((c) => [
           c.id,
           c.name,
           c.email,
@@ -144,7 +144,7 @@ export default function ReportsPage() {
         p.stockStatus,
       ]),
     };
-  }, [reportType, currentOrders, channels, customers, products]);
+  }, [reportType, currentOrders, channels, customersList, products]);
 
   function handleExportCsv() {
     const csv = buildCsvContent(reportPayload.headers, reportPayload.rows);

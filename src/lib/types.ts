@@ -1,5 +1,6 @@
 export type Category = 'Electronics' | 'Apparel' | 'Home & Living' | 'Beauty' | 'Sports';
 export type OrderStatus = 'Delivered' | 'Shipped' | 'Processing' | 'Cancelled';
+export type PaymentStatus = 'Paid' | 'Pending' | 'Refunded';
 export type PaymentMethod = 'Credit Card' | 'Apple Pay' | 'Cash on Delivery' | 'Bank Transfer';
 export type SalesChannel = 'Web Store' | 'Mobile App' | 'Instagram Shop' | 'Marketplace';
 
@@ -50,15 +51,20 @@ export interface Order {
   sku: string;
   category: Category;
   items: OrderItem[];
+  subtotal?: number;
+  discount?: number;
+  shippingCost?: number;
   amount: number;
   costTotal: number;
   quantity: number;
   status: OrderStatus;
+  paymentStatus?: PaymentStatus;
   paymentMethod: PaymentMethod;
   salesChannel: SalesChannel;
   date: Date;
   country: string;
   isImported?: boolean;
+  isSimulated?: boolean;
 }
 
 export interface Filters {

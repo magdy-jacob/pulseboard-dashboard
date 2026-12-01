@@ -27,6 +27,8 @@ import { Weekly3DCard } from '@/components/Weekly3DCard';
 import { TopProducts } from '@/components/TopProducts';
 import { OrdersTable } from '@/components/OrdersTable';
 import { SkeletonGate, DashboardSkeleton } from '@/components/Skeletons';
+import { SimulationControl } from '@/features/live-simulation/components/SimulationControl';
+import { ActivityFeed } from '@/features/live-simulation/components/ActivityFeed';
 
 function DashboardContent() {
   const filters = useFilters();
@@ -96,6 +98,9 @@ function DashboardContent() {
         </motion.div>
       </div>
 
+      {/* Live Store Simulation Control Panel */}
+      <SimulationControl />
+
       {/* 6 Peak-styled KPI Sparkline Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {kpis.map((kpi, i) => (
@@ -114,8 +119,15 @@ function DashboardContent() {
         <CategoryChart data={byCategory} />
       </div>
 
-      {/* Payment Method & Sales Channel Revenue Breakdown */}
-      <ChannelPaymentCharts orders={current} />
+      {/* Live Activity Feed + Payment/Channel Breakdown */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className="xl:col-span-1">
+          <ActivityFeed />
+        </div>
+        <div className="xl:col-span-2">
+          <ChannelPaymentCharts orders={current} />
+        </div>
+      </div>
 
       {/* Fernly Project Dashboard Bento Workspace */}
       <FernlyWorkspace orders={current} />

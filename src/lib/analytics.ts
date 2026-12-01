@@ -11,6 +11,7 @@ import { Locale } from './translations';
 import type {
   Category,
   CustomerProfile,
+  CustomerRecord,
   Filters,
   ForecastHorizon,
   ForecastPoint,
@@ -21,6 +22,7 @@ import type {
   Order,
   PaymentMethod,
   PeriodComparisonMetric,
+  ProductCatalogItem,
   ProductOpportunity,
   ProductPerformance,
   RfmSegmentKey,
@@ -158,20 +160,12 @@ export function computeKpis(
   const activeCurrent = current.filter((o) => o.status !== 'Cancelled');
   const activePrev = previous.filter((o) => o.status !== 'Cancelled');
 
-  const revenue = current.reduce((s, o) => s + o.amount, 0);
-  const prevRevenue = previous.reduce((s, o) => s + o.amount, 0);
+  const revenue = activeCurrent.reduce((s, o) => s + o.amount, 0);
+  const prevRevenue = activePrev.reduce((s, o) => s + o.amount, 0);
   const count = current.length;
   const prevCount = previous.length;
-  const aov = activeCurrent.length
-    ? activeCurrent.reduce((s, o) => s + o.amount, 0) / activeCurrent.length
-    : count
-      ? revenue / count
-      : 0;
-  const prevAov = activePrev.length
-    ? activePrev.reduce((s, o) => s + o.amount, 0) / activePrev.length
-    : prevCount
-      ? prevRevenue / prevCount
-      : 0;
+  const aov = activeCurrent.length ? revenue / activeCurrent.length : 0;
+  const prevAov = activePrev.length ? prevRevenue / activePrev.length : 0;
 
   const customers = new Set(current.map((o) => o.customerId)).size;
   const prevCustomers = new Set(previous.map((o) => o.customerId)).size;
@@ -207,7 +201,9 @@ export function computeKpis(
 
   for (const o of current) {
     const idx = Math.min(sliceCount - 1, Math.max(0, Math.floor((o.date.getTime() - bounds.start) / bucketMs)));
-    buckets[idx].revenue += o.amount;
+    if (o.status !== 'Cancelled') {
+      buckets[idx].revenue += o.amount;
+    }
     buckets[idx].orders += 1;
     if (o.status === 'Cancelled') buckets[idx].cancelled += 1;
     buckets[idx].customers.add(o.customerId);
@@ -421,7 +417,7 @@ export function revenueOverTime(
       const key = `${o.date.getUTCFullYear()}-${o.date.getUTCMonth()}`;
       const b = buckets.get(key);
       if (b) {
-        b.revenue += o.amount;
+        if (o.status !== 'Cancelled') b.revenue += o.amount;
         b.orders += 1;
       }
     }
@@ -442,7 +438,7 @@ export function revenueOverTime(
       const idx = Math.min(count - 1, Math.max(0, Math.floor((o.date.getTime() - bounds.start) / weekMs)));
       const b = buckets.get(String(idx));
       if (b) {
-        b.revenue += o.amount;
+        if (o.status !== 'Cancelled') b.revenue += o.amount;
         b.orders += 1;
       }
     }
@@ -462,7 +458,7 @@ export function revenueOverTime(
       const key = o.date.toISOString().slice(0, 10);
       const b = buckets.get(key);
       if (b) {
-        b.revenue += o.amount;
+        if (o.status !== 'Cancelled') b.revenue += o.amount;
         b.orders += 1;
       }
     }
@@ -483,7 +479,9 @@ export function revenueByCategory(orders: Order[]): CategoryPoint[] {
   const revMap = new Map<Category, number>(CATEGORIES.map((c) => [c, 0]));
   const cntMap = new Map<Category, number>(CATEGORIES.map((c) => [c, 0]));
   for (const o of orders) {
-    revMap.set(o.category, (revMap.get(o.category) ?? 0) + o.amount);
+    if (o.status !== 'Cancelled') {
+      revMap.set(o.category, (revMap.get(o.category) ?? 0) + o.amount);
+    }
     cntMap.set(o.category, (cntMap.get(o.category) ?? 0) + 1);
   }
   return CATEGORIES.map((c) => ({
@@ -499,7 +497,7 @@ export function revenueByPaymentMethod(orders: Order[]): { method: PaymentMethod
   );
   for (const o of orders) {
     const entry = map.get(o.paymentMethod) ?? { revenue: 0, orders: 0 };
-    entry.revenue += o.amount;
+    if (o.status !== 'Cancelled') entry.revenue += o.amount;
     entry.orders += 1;
     map.set(o.paymentMethod, entry);
   }
@@ -516,7 +514,7 @@ export function revenueBySalesChannel(orders: Order[]): { channel: SalesChannel;
   );
   for (const o of orders) {
     const entry = map.get(o.salesChannel) ?? { revenue: 0, orders: 0 };
-    entry.revenue += o.amount;
+    if (o.status !== 'Cancelled') entry.revenue += o.amount;
     entry.orders += 1;
     map.set(o.salesChannel, entry);
   }
@@ -537,7 +535,7 @@ export function revenueByCountry(orders: Order[], n = 4): CountryTotal[] {
   const map = new Map<string, CountryTotal>();
   for (const o of orders) {
     const curr = map.get(o.country) ?? { country: o.country, revenue: 0, orders: 0 };
-    curr.revenue += o.amount;
+    if (o.status !== 'Cancelled') curr.revenue += o.amount;
     curr.orders += 1;
     map.set(o.country, curr);
   }
@@ -554,6 +552,7 @@ export interface ProductTotal {
 export function topProducts(orders: Order[], n = 5): ProductTotal[] {
   const map = new Map<string, ProductTotal>();
   for (const o of orders) {
+    if (o.status === 'Cancelled') continue;
     for (const item of o.items) {
       const p = map.get(item.product) ?? {
         product: item.product,
@@ -575,7 +574,7 @@ export function weeklyRevenue(orders: Order[]): number[] {
     const from = new Date(REFERENCE_NOW.getTime() - i * DAY_MS);
     const key = from.toISOString().slice(0, 10);
     for (const o of orders) {
-      if (o.date.toISOString().slice(0, 10) === key) out[6 - i] += o.amount;
+      if (o.status !== 'Cancelled' && o.date.toISOString().slice(0, 10) === key) out[6 - i] += o.amount;
     }
   }
   return out.map((v) => Math.round(v));
@@ -646,11 +645,15 @@ export const RFM_SEGMENTS_ORDER: RfmSegmentKey[] = [
 export function computeCustomerProfiles(
   allOrders: Order[],
   thresholds: RfmThresholds = DEFAULT_RFM_THRESHOLDS,
+  extraCustomerRecords: CustomerRecord[] = [],
 ): CustomerProfile[] {
   const byCustomer = new Map<string, Order[]>();
   const extraCustomers = new Map<string, { id: string; name: string; email: string; country: string }>();
 
   for (const c of CUSTOMERS) {
+    extraCustomers.set(c.id, c);
+  }
+  for (const c of extraCustomerRecords) {
     extraCustomers.set(c.id, c);
   }
   for (const o of allOrders) {
@@ -758,6 +761,7 @@ export function computeProductPerformance(
   currentOrders: Order[],
   previousOrders: Order[],
   periodDays: number,
+  productsCatalog: ProductCatalogItem[] = PRODUCTS_CATALOG,
 ): ProductPerformance[] {
   const days = Math.max(1, periodDays);
   const currMap = new Map<string, { units: number; cancelledUnits: number; revenue: number; cost: number }>();
@@ -784,7 +788,7 @@ export function computeProductPerformance(
     }
   }
 
-  return PRODUCTS_CATALOG.map((p) => {
+  return productsCatalog.map((p) => {
     const c = currMap.get(p.sku) ?? { units: 0, cancelledUnits: 0, revenue: 0, cost: 0 };
     const prevRev = prevMap.get(p.sku) ?? 0;
     const revenue = Math.round(c.revenue * 100) / 100;
@@ -923,9 +927,10 @@ export function generateDecisionInsights(
   allOrders: Order[],
   filters: Filters,
   locale: Locale = 'en',
+  productsCatalog: ProductCatalogItem[] = PRODUCTS_CATALOG,
 ): Insight[] {
   const bounds = getPeriodBounds(filters);
-  const products = computeProductPerformance(currentOrders, previousOrders, bounds.days);
+  const products = computeProductPerformance(currentOrders, previousOrders, bounds.days, productsCatalog);
   const customers = computeCustomerProfiles(allOrders);
   const insights: Insight[] = [];
   const todayIso = REFERENCE_NOW.toISOString().slice(0, 10);

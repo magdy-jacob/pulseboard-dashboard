@@ -30,6 +30,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { LanguageToggle } from "./LanguageToggle";
 import { useWorkspace } from "./WorkspaceContext";
 import { triggerCommandPalette } from "./CommandPalette";
+import { SimulationStatus } from "@/features/live-simulation/components/SimulationStatus";
 
 interface NavLinkItem {
   href: string;
@@ -293,7 +294,7 @@ export function Sidebar() {
 
 export function DashboardTopBar() {
   const { t } = useI18n();
-  const { openOnboarding, importedCount } = useWorkspace();
+  const { openOnboarding, simulation } = useWorkspace();
 
   return (
     <header className="sticky top-0 z-20 hidden items-center justify-between gap-4 border-b border-zinc-200/80 bg-zinc-50/85 px-6 py-3 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85 lg:flex print:hidden">
@@ -311,6 +312,8 @@ export function DashboardTopBar() {
             Ctrl+K
           </kbd>
         </button>
+
+        {simulation.status !== "idle" && <SimulationStatus compact />}
       </div>
 
       <div className="flex items-center gap-2">

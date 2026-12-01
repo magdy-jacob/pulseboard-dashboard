@@ -70,7 +70,7 @@ function ProdSortHeader({
 function ProductsInner() {
   const { t, locale } = useI18n();
   const filters = useFilters();
-  const { orders } = useWorkspace();
+  const { orders, productsCatalog } = useWorkspace();
   const searchParams = useSearchParams();
 
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
@@ -88,8 +88,8 @@ function ProductsInner() {
   const bounds = useMemo(() => getPeriodBounds(filters), [filters]);
 
   const products = useMemo(
-    () => computeProductPerformance(currentOrders, prevOrders, bounds.days),
-    [currentOrders, prevOrders, bounds.days],
+    () => computeProductPerformance(currentOrders, prevOrders, bounds.days, productsCatalog),
+    [currentOrders, prevOrders, bounds.days, productsCatalog],
   );
   const opportunities = useMemo(
     () => computeProductOpportunities(products, locale),

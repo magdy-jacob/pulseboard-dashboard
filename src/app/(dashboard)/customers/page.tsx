@@ -186,7 +186,7 @@ function CustomerDetailDrawer({
 
 function CustomersInner() {
   const { t, locale } = useI18n();
-  const { orders, rfmThresholds, setRfmThresholds, resetRfmThresholds } = useWorkspace();
+  const { orders, customers, rfmThresholds, setRfmThresholds, resetRfmThresholds } = useWorkspace();
   const searchParams = useSearchParams();
 
   const [segmentFilter, setSegmentFilter] = useState<RfmSegmentKey | 'All'>('All');
@@ -198,8 +198,8 @@ function CustomersInner() {
   const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get('select'));
 
   const profiles = useMemo(
-    () => computeCustomerProfiles(orders, rfmThresholds),
-    [orders, rfmThresholds],
+    () => computeCustomerProfiles(orders, rfmThresholds, customers),
+    [orders, rfmThresholds, customers],
   );
   const segmentSummaries = useMemo(() => computeRfmSummaries(profiles), [profiles]);
 

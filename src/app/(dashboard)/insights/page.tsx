@@ -196,7 +196,7 @@ function InsightDetailDrawer({
 export default function InsightsPage() {
   const { t, locale } = useI18n();
   const filters = useFilters();
-  const { orders, insightStates, setInsightState } = useWorkspace();
+  const { orders, productsCatalog, insightStates, setInsightState } = useWorkspace();
   const { toast } = useToast();
 
   const [priorityFilter, setPriorityFilter] = useState<InsightPriority | 'All'>('All');
@@ -209,8 +209,8 @@ export default function InsightsPage() {
   const prevOrders = useMemo(() => previousPeriodOrders(orders, filters), [orders, filters]);
 
   const rawInsights = useMemo(
-    () => generateDecisionInsights(currentOrders, prevOrders, orders, filters, locale),
-    [currentOrders, prevOrders, orders, filters, locale],
+    () => generateDecisionInsights(currentOrders, prevOrders, orders, filters, locale, productsCatalog),
+    [currentOrders, prevOrders, orders, filters, locale, productsCatalog],
   );
 
   const visible = useMemo(() => {

@@ -21,6 +21,7 @@ export type {
   OrderItem,
   OrderStatus,
   PaymentMethod,
+  PaymentStatus,
   ProductCatalogItem,
   RangeKey,
   SalesChannel,
@@ -155,7 +156,10 @@ function buildOrders(customers: CustomerRecord[]): Order[] {
     }
 
     const primary = items[0];
-    const amount = Math.round(items.reduce((s, it) => s + it.lineTotal, 0) * 100) / 100;
+    const subtotal = Math.round(items.reduce((s, it) => s + it.lineTotal, 0) * 100) / 100;
+    const discount = 0;
+    const shippingCost = 0;
+    const amount = Math.round((subtotal - discount + shippingCost) * 100) / 100;
     const costTotal = Math.round(items.reduce((s, it) => s + it.unitCost * it.quantity, 0) * 100) / 100;
     const quantity = items.reduce((s, it) => s + it.quantity, 0);
 
@@ -174,6 +178,13 @@ function buildOrders(customers: CustomerRecord[]): Order[] {
     const status: OrderStatus =
       sr < 0.61 ? 'Delivered' : sr < 0.8 ? 'Shipped' : sr < cancelCutoff ? 'Processing' : 'Cancelled';
 
+    const paymentStatus: import('./types').PaymentStatus =
+      status === 'Cancelled'
+        ? 'Refunded'
+        : status === 'Processing' && paymentMethod === 'Cash on Delivery'
+          ? 'Pending'
+          : 'Paid';
+
     orders.push({
       id: `ORD-${1042 + i}`,
       customerId: customer.id,
@@ -183,10 +194,14 @@ function buildOrders(customers: CustomerRecord[]): Order[] {
       sku: primary.sku,
       category: primary.category,
       items,
+      subtotal,
+      discount,
+      shippingCost,
       amount,
       costTotal,
       quantity,
       status,
+      paymentStatus,
       paymentMethod,
       salesChannel,
       date,
