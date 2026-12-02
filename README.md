@@ -102,4 +102,4 @@ npm run build
 
 ## Author
 
-**Magdy Jacob**
+**Magdy Yacob**
