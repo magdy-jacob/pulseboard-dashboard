@@ -185,7 +185,7 @@ export const TRANSLATIONS = {
         eyebrow: 'Interactive Frontend SaaS Demo',
         headline: 'Understand Your Store. Make Better Decisions.',
         subcopy:
-          'Demo Disclaimer: PulseBoard is a frontend-only portfolio showcase by Magdy Jacob. All orders, customers, inventory levels, and forecasts are simulated locally without external servers or real payments.',
+          'Demo Disclaimer: PulseBoard is a frontend-only portfolio showcase by Magdy Yacob. All orders, customers, inventory levels, and forecasts are simulated locally without external servers or real payments.',
         magneticBtn: 'Explore Live Demo',
         navTitle: 'Workspaces',
         stackTitle: 'Architecture',
@@ -195,7 +195,7 @@ export const TRANSLATIONS = {
           'Decision Center & What Changed',
           'Forecasting, Simulator & Reports',
         ],
-        copyright: '© 2026 PulseBoard by Magdy Jacob. Frontend-only interactive demo.',
+        copyright: '© 2026 PulseBoard by Magdy Yacob. Frontend-only interactive demo.',
       },
     },
     dashboard: {
@@ -816,7 +816,7 @@ export const TRANSLATIONS = {
         { label: 'Two-factor reminders', hint: 'Nudge me to review account security', defaultOn: true },
       ],
       credit:
-        'PulseBoard is a frontend-only portfolio SaaS showcase by Magdy Jacob: Next.js, Tailwind CSS, TypeScript, Motion, Recharts, and Three.js.',
+        'PulseBoard is a frontend-only portfolio SaaS showcase by Magdy Yacob: Next.js, Tailwind CSS, TypeScript, Motion, Recharts, and Three.js.',
     },
   },
   ar: {
