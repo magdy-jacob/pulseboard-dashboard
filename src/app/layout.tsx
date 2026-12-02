@@ -18,6 +18,23 @@ export const metadata: Metadata = {
   title: 'PulseBoard - E-commerce Intelligence & Decision Workspace',
   description:
     'Understand your store, discover opportunities, and make better decisions. Frontend-only SaaS analytics platform built with Next.js, React, Tailwind CSS, Motion, Recharts, and Three.js.',
+  metadataBase: new URL('https://pulseboard-dashboard-ten.vercel.app'),
+  openGraph: {
+    title: 'PulseBoard - E-commerce Intelligence & Decision Workspace',
+    description:
+      'Frontend-only analytics dashboard demo with sample data, built with Next.js, React, TypeScript and Tailwind CSS.',
+    url: '/',
+    siteName: 'PulseBoard',
+    type: 'website',
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'PulseBoard dashboard overview' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'PulseBoard - E-commerce Intelligence & Decision Workspace',
+    description:
+      'Frontend-only analytics dashboard demo with sample data, built with Next.js, React, TypeScript and Tailwind CSS.',
+    images: ['/og-image.png'],
+  },
 };
 
 const initScript = `(function(){try{var t=localStorage.getItem('pulseboard-theme');if(t!=='light'){document.documentElement.classList.add('dark')}else{document.documentElement.classList.remove('dark')}var l=localStorage.getItem('pulseboard-lang');if(l==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl'}else{document.documentElement.lang='en';document.documentElement.dir='ltr'}}catch(e){document.documentElement.classList.add('dark')}})();`;
